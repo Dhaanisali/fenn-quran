@@ -1,12 +1,8 @@
 # Notice
 
-## fenn.py
+## Rust port
 
-`fenn.py` is the official plugin helper that ships inside **Fenn**
-(Copyright © 2026 Gegucha). It is **not** covered by this repository's MIT
-licence. It is included unchanged, byte-for-byte as embedded in Fenn 0.7.0,
-because the file's own instructions tell plugin authors to copy it next to
-their plugin's `main.py`.
+This build does not include Fenn's Python helper.
 
 ## Quran text
 
@@ -41,7 +37,7 @@ plugin or kept on disk by it:
 
 - AlQuran Cloud / Islamic Network CDN (`cdn.islamic.network`)
 - Quran.com (`verses.quran.com`, `mirrors.quranicaudio.com`)
-- EveryAyah.com (`everyayah.com`): Yasser ad-Dussary
+- Tarteel QUL (`audio-cdn.tarteel.ai`): [Yasser Al-Dosari, ayah by ayah](https://qul.tarteel.ai/resources/recitation/yasser-al-dosari)
 
 The recordings belong to their reciters and publishers. The plugin plays
 them from the addresses each provider's API returns, the same way their own
@@ -51,7 +47,7 @@ websites do. It does not redistribute them.
 
 - AlQuran Cloud API (https://alquran.cloud/api): surah list, text,
   translations, audio editions, search. Free, no key.
-- EveryAyah (https://everyayah.com): the reciter list and one MP3 per ayah. Free, no key.
+- Tarteel QUL (https://qul.tarteel.ai): per-ayah audio for Yasser Al-Dosari.
 - Quran.com API v4 (https://api-docs.quran.com): extra reciters and their
   styles, and the text fallback. Free, no key.
 

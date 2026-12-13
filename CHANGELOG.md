@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.3 (2026-12-12)
+
+- Ported the plugin to native Rust for x64 Windows, using the v1.5.3 Fenn interface and existing saved data.
+- Replaced the EveryAyah Yasser entry with Tarteel QUL's ayah-by-ayah Yasser Al-Dosari recitation. Existing selections, favourites, and listening sessions use the replacement.
+- Kept Quran.com audio mapped to its ayah number when earlier audio files are missing.
+- Fixed retries and translation updates for the currently recited surah when the reader is open to a different surah.
+
 ## 1.5.3 (2026-12-12)
 
 ### Fixed

@@ -1,3 +1,10 @@
 __pycache__/
 *.pyc
 CLAUDE.md
+
+/target/
+/fenn-quran.exe
+/benchmark-cache/
+/benchmark-data-*/
+/benchmark-*.json
+/live-*.json
