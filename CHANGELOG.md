@@ -4,6 +4,8 @@
 
 ### Added
 - Headphone buttons, media keys and Windows' media controls work: play, pause, stop, next and previous ayah.
+- *Spoken translation* reads each ayah's translation aloud after it, in Urdu (Shamshad Ali Khan) or English. Off by
+  default.
 
 ### Changed
 - Recitations play through Windows' current media player instead of the legacy MCI interface.

@@ -120,6 +120,11 @@ async function main(){
     act("resume");
     await expect(()=>latest("badge").badge?.label==="1:11","Resume did not start the last ayah");
     assert.equal(reciter(),"aq:ar.alafasy","Resume replaced the chosen reciter");
+    const spoken=()=>JSON.parse(fs.readFileSync(path.join(dir,"settings.json"))).spoken;
+    act("set:spoken","change",{index:1});
+    await expect(()=>spoken()==="aq:ur.khan","spoken translation did not turn on");
+    act("set:spoken","change",{index:0});
+    await expect(()=>spoken()==="","spoken translation did not turn off");
     act("play:1:1");
     act("nav:listen");
     act("listen:more");

@@ -3,7 +3,7 @@ use crate::{
     api::{Request, is_arabic, numeral, rows, str_at},
     audio::{NowPlaying, Shown},
     font::{SIZES, Style, fallback},
-    store::{PAGE, reference},
+    store::{PAGE, SPOKEN, reference},
 };
 use serde_json::{Value, json};
 
@@ -2199,6 +2199,22 @@ impl App {
                         "sparkle",
                         GOLD,
                     ),
+                    self.setting_row(
+                        "Spoken translation",
+                        "Read aloud after each ayah",
+                        None,
+                        "translate",
+                        GREEN,
+                    ),
+                    chips(
+                        "set:spoken",
+                        SPOKEN.map(|(label, _)| label),
+                        SPOKEN
+                            .iter()
+                            .position(|(_, id)| *id == st.spoken)
+                            .unwrap_or(0),
+                    ),
+                    divider(),
                     self.setting_row(
                         "Show on the notch while playing",
                         "A ring and the ayah (2:255) in Fenn's top pill",
