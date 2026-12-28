@@ -21,6 +21,14 @@ fn migrate_reciter(reciter: &mut String) {
 }
 pub type Verse = [u16; 2];
 
+/// Translations that can be read aloud after each ayah: label and audio edition.
+pub const SPOKEN: [(&str, &str); 3] = [
+    ("Off", ""),
+    ("Urdu", "aq:ur.khan"),
+    ("English", "aq:en.walk"),
+];
+/// Recordings that are cut off partway at every source, so they are never played.
+pub const INCOMPLETE: [(&str, Verse); 1] = [("aq:ur.khan", [60, 10])];
 #[derive(Deserialize, Serialize)]
 #[serde(default)]
 pub struct Settings {
@@ -36,6 +44,7 @@ pub struct Settings {
     pub continuous: bool,
     pub auto_next_surah: bool,
     pub basmala_audio: bool,
+    pub spoken: String,
     pub follow: bool,
     pub cache: bool,
     pub arabic_font: String,
@@ -57,6 +66,7 @@ impl Default for Settings {
             continuous: true,
             auto_next_surah: true,
             basmala_audio: true,
+            spoken: String::new(),
             follow: true,
             cache: true,
             arabic_font: "auto".into(),
@@ -183,6 +193,9 @@ impl Store {
         settings.speed = settings.speed.min(SPEEDS.len() - 1);
         settings.repeat = settings.repeat.min(REPEATS.len() - 1);
         settings.volume = settings.volume.clamp(0., 1.);
+        if !SPOKEN.iter().any(|(_, id)| *id == settings.spoken) {
+            settings.spoken.clear();
+        }
         settings
             .translations
             .retain(|e| !e.is_empty() && e.len() < 60);

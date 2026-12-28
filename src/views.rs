@@ -1,8 +1,9 @@
 use crate::{
     App, Playback, Screen,
     api::{Request, is_arabic, numeral, rows, str_at},
+    audio::{NowPlaying, Shown},
     font::{SIZES, Style, fallback},
-    store::{PAGE, reference},
+    store::{PAGE, SPOKEN, reference},
 };
 use serde_json::{Value, json};
 
@@ -438,6 +439,19 @@ impl App {
         self.player
             .verse
             .map_or_else(|| "Quran".into(), |[s, a]| format!("{s}:{a}"))
+    }
+    /// What Windows' media controls show for the current ayah.
+    pub(crate) fn media(&self) -> Option<NowPlaying> {
+        let [s, a] = self.player.verse?;
+        Some(NowPlaying {
+            title: format!("{} {s}:{a}", self.name(s)),
+            artist: self.narrator(&self.player.reciter),
+            state: match self.player.state {
+                Playback::Playing | Playback::Loading => Shown::Playing,
+                Playback::Paused => Shown::Paused,
+                Playback::Idle | Playback::Error => Shown::Stopped,
+            },
+        })
     }
     fn chapter_progress(&self) -> f64 {
         let [s, a] = self.player.verse.unwrap_or(self.reader);
@@ -2186,6 +2200,22 @@ impl App {
                         GOLD,
                     ),
                     self.setting_row(
+                        "Spoken translation",
+                        "Read aloud after each ayah",
+                        None,
+                        "translate",
+                        GREEN,
+                    ),
+                    chips(
+                        "set:spoken",
+                        SPOKEN.map(|(label, _)| label),
+                        SPOKEN
+                            .iter()
+                            .position(|(_, id)| *id == st.spoken)
+                            .unwrap_or(0),
+                    ),
+                    divider(),
+                    self.setting_row(
                         "Show on the notch while playing",
                         "A ring and the ayah (2:255) in Fenn's top pill",
                         Some(toggle("set:notch", st.notch)),
@@ -2568,7 +2598,7 @@ impl App {
         }
         if let Some(r) = &lib.session {
             let mut detail = format!("{} · Ayah {}", self.name(r.s), r.a);
-            if let Some(reciter) = self.known_reciter(&r.reciter) {
+            if let Some(reciter) = self.known_reciter(&self.store.settings.reciter) {
                 detail.push_str(&format!(" · {}", str_at(reciter, "name")));
             }
             items.extend([

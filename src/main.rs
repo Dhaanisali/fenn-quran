@@ -49,6 +49,7 @@ enum Message {
     Host(Input),
     Data(Request, Result<Value, String>),
     Audio(audio::Event),
+    Button(audio::Button),
     Eof,
 }
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -118,8 +119,11 @@ struct Player {
     position: u64,
     length: u64,
     basmala: bool,
+    /// The spoken translation of the ayah is playing, not its recitation.
+    translating: bool,
     repeats: i32,
     range: Option<Verse>,
+    range_surah: u16,
     loop_range: bool,
     error: Option<String>,
     pending: bool,
@@ -132,6 +136,16 @@ impl Player {
             (self.position as f64 / self.length as f64).min(1.)
         }
     }
+}
+
+const NO_TRANSLATION: &str = "The spoken translation of this ayah could not be loaded. Nothing was skipped.";
+const CUT_TRANSLATION: &str = "The recording of this ayah's translation is cut off at its source, so it was not played. Press Next to go on.";
+/// Whether a file named by its ayah's number in the whole Quran is ayah `number`.
+fn is_ayah_file(url: &str, number: u16) -> bool {
+    url.rsplit('/')
+        .next()
+        .and_then(|name| name.strip_suffix(".mp3"))
+        .is_some_and(|name| name.parse() == Ok(number))
 }
 
 struct App {
@@ -160,6 +174,7 @@ struct App {
     sleep: usize,
     sleep_at: Option<Instant>,
     last_audio_draw: Instant,
+    now_playing: Option<audio::NowPlaying>,
     page_open: bool,
     taskbar: bool,
     preview: bool,
@@ -233,6 +248,7 @@ impl App {
             sleep: 0,
             sleep_at: None,
             last_audio_draw: now,
+            now_playing: None,
             page_open: false,
             taskbar: false,
             preview: false,
@@ -360,13 +376,16 @@ impl App {
         let playing = self.player.verse.map(|p| p[0]);
         let edition = &self.store.settings.translations;
         let current_reciter = &self.player.reciter;
+        let spoken = &self.store.settings.spoken;
         let search = self.search.as_ref();
         self.values.retain(|key, _| match key {
             Request::Text(s) => *s == 1 || *s == reader || Some(*s) == playing,
             Request::Translation(s, e) => {
                 (*s == reader || Some(*s) == playing) && edition.contains(e)
             }
-            Request::Audio(s, r) => r == current_reciter && (*s == 1 || Some(*s) == playing),
+            Request::Audio(s, r) => {
+                (r == current_reciter || r == spoken) && (*s == 1 || Some(*s) == playing)
+            }
             Request::Search(_, _) => Some(key) == search,
             _ => true,
         });
@@ -375,7 +394,9 @@ impl App {
             Request::Translation(s, e) => {
                 (*s == reader || Some(*s) == playing) && edition.contains(e)
             }
-            Request::Audio(s, r) => r == current_reciter && (*s == 1 || Some(*s) == playing),
+            Request::Audio(s, r) => {
+                (r == current_reciter || r == spoken) && (*s == 1 || Some(*s) == playing)
+            }
             Request::Search(_, _) => Some(key) == search,
             _ => true,
         });
@@ -388,9 +409,15 @@ impl App {
     fn prepare_audio(&mut self) {
         if self.audio.is_none() {
             let sender = self.sender.clone();
-            let (engine, _) = audio::start(move |event| {
-                let _ = sender.send(Message::Audio(event));
-            });
+            let presses = self.sender.clone();
+            let engine = audio::start(
+                move |event| {
+                    let _ = sender.send(Message::Audio(event));
+                },
+                move |button| {
+                    let _ = presses.send(Message::Button(button));
+                },
+            );
             self.audio = Some(engine);
             self.command(Audio::Volume(self.store.settings.volume));
             self.command(Audio::Speed(SPEEDS[self.store.settings.speed]));
@@ -411,6 +438,11 @@ impl App {
         self.player.repeats = REPEATS[self.store.settings.repeat].max(0);
         self.player.basmala =
             allow_basmala && a == 1 && !matches!(s, 1 | 9) && self.store.settings.basmala_audio;
+        self.player.translating = false;
+        if let Some(voice) = self.voice() {
+            self.errors.remove(&Request::Audio(s, voice));
+        }
+        self.scope_range(s);
         if self.player.range.is_some_and(|[lo, hi]| a < lo || a > hi) {
             self.player.loop_range = false;
         }
@@ -419,6 +451,14 @@ impl App {
         self.prune();
         self.follow(forced);
         self.queue_play(0);
+    }
+    /// A range only means something in the surah it was set for.
+    fn scope_range(&mut self, s: u16) {
+        if self.player.range_surah != s {
+            self.player.range_surah = s;
+            self.player.range = None;
+            self.player.loop_range = false;
+        }
     }
     fn queue_play(&mut self, offset: u64) {
         self.player.token = self.player.token.wrapping_add(1);
@@ -429,10 +469,46 @@ impl App {
         self.player.pending = true;
         self.resume_pending();
     }
-    fn audio_urls(&self, s: u16, a: u16) -> Option<Vec<String>> {
-        let list = self
-            .values
-            .get(&Request::Audio(s, self.player.reciter.clone()))?;
+    /// Who reads the translation aloud after each ayah, if anyone.
+    fn voice(&self) -> Option<String> {
+        let id = &self.store.settings.spoken;
+        (!id.is_empty() && *id != self.player.reciter).then(|| id.clone())
+    }
+    /// The translation follows the last repeat of an ayah.
+    fn translation_next(&self) -> bool {
+        !self.player.basmala
+            && !self.player.translating
+            && self.player.repeats <= 0
+            && self.voice().is_some()
+    }
+    fn incomplete(&self, s: u16, a: u16) -> bool {
+        self.voice()
+            .is_some_and(|voice| store::INCOMPLETE.contains(&(voice.as_str(), [s, a])))
+    }
+    /// The spoken translation of exactly this ayah. An address that cannot be shown to
+    /// belong to it is never played.
+    fn voice_urls(&self, s: u16, a: u16) -> Option<Vec<String>> {
+        let voice = self.voice()?;
+        if self.incomplete(s, a) {
+            return None;
+        }
+        let list = self.values.get(&Request::Audio(s, voice.clone()))?;
+        if self.count(s) == 0 || rows(list).len() != usize::from(self.count(s)) {
+            return None;
+        }
+        let number = (1..s).map(|s| self.count(s)).sum::<u16>() + a;
+        let mut urls = self.audio_urls(s, a, &voice)?;
+        urls.retain(|url| is_ayah_file(url, number));
+        if voice == "aq:ur.khan" {
+            // The same recording from a second host.
+            urls.push(format!(
+                "https://everyayah.com/data/translations/urdu_shamshad_ali_khan_46kbps/{s:03}{a:03}.mp3"
+            ));
+        }
+        Some(urls)
+    }
+    fn audio_urls(&self, s: u16, a: u16, reciter: &str) -> Option<Vec<String>> {
+        let list = self.values.get(&Request::Audio(s, reciter.to_owned()))?;
         let urls = rows(list).get(usize::from(a.checked_sub(1)?))?;
         Some(
             rows(urls)
@@ -465,20 +541,45 @@ impl App {
                 return;
             }
         }
+        let voice = self.voice();
+        if let Some(voice) = &voice {
+            // The surah list tells which file belongs to which ayah.
+            for key in [Request::Surahs, Request::Audio(s, voice.clone())] {
+                if !self.values.contains_key(&key) && !self.errors.contains_key(&key) {
+                    self.request(key);
+                    return;
+                }
+            }
+        }
+        let reciter = &self.player.reciter;
         let target = if self.player.basmala { [1, 1] } else { [s, a] };
-        let Some(urls) = self
-            .audio_urls(target[0], target[1])
-            .filter(|urls| !urls.is_empty())
-        else {
+        let urls = if self.player.translating {
+            self.voice_urls(s, a)
+        } else {
+            self.audio_urls(target[0], target[1], reciter)
+        };
+        let Some(urls) = urls.filter(|urls| !urls.is_empty()) else {
             self.player.pending = false;
             self.player.state = Playback::Error;
-            self.player.error = Some("This reciter’s audio for this ayah is unavailable.".into());
+            self.player.error = Some(
+                if self.player.translating && self.incomplete(s, a) {
+                    CUT_TRANSLATION
+                } else if self.player.translating {
+                    NO_TRANSLATION
+                } else {
+                    "This reciter’s audio for this ayah is unavailable."
+                }
+                .into(),
+            );
             return;
         };
-        let next = self
-            .next_verse()
-            .and_then(|[s, a]| self.audio_urls(s, a))
-            .unwrap_or_default();
+        let next = if self.translation_next() {
+            self.voice_urls(s, a)
+        } else {
+            self.next_verse()
+                .and_then(|[s, a]| self.audio_urls(s, a, reciter))
+        }
+        .unwrap_or_default();
         self.prepare_audio();
         self.player.pending = false;
         self.command(Audio::Play {
@@ -515,6 +616,12 @@ impl App {
         let Some(current) = self.player.verse else {
             return;
         };
+        if self.translation_next() {
+            self.player.translating = true;
+            self.queue_play(0);
+            return;
+        }
+        self.player.translating = false;
         let Some(next) = self.next_verse() else {
             if self.sleep == 4 && current[1] >= self.count(current[0]) {
                 self.sleep = 0;
@@ -571,6 +678,7 @@ impl App {
         self.player.length = 0;
         self.player.pending = false;
         self.player.basmala = false;
+        self.player.translating = false;
         self.player.error = None;
     }
     fn toggle_play(&mut self) {
@@ -583,13 +691,37 @@ impl App {
                 if let Some(verse) = self.player.verse {
                     self.play(verse, false, true);
                 } else if let Some(session) = self.store.library.session.clone() {
-                    self.store.settings.reciter = session.reciter;
-                    self.store.save_settings();
                     self.play([session.s, session.a], false, true);
                 } else {
                     self.play(self.reader, true, true);
                 }
             }
+        }
+    }
+    fn press(&mut self, button: audio::Button) -> bool {
+        use audio::Button;
+        let playing = matches!(self.player.state, Playback::Playing | Playback::Loading);
+        match button {
+            Button::Play if !playing => self.toggle_play(),
+            Button::Pause if playing => self.toggle_play(),
+            Button::Stop => self.halt(),
+            Button::Next => self.step(1),
+            Button::Previous => self.step(-1),
+            Button::Play | Button::Pause => return false,
+        }
+        true
+    }
+    /// Keeps Windows' media controls on the ayah being recited.
+    fn show_media(&mut self) {
+        if self.audio.is_none() || self.player.state == Playback::Loading {
+            return;
+        }
+        let Some(now) = self.media() else {
+            return;
+        };
+        if self.now_playing.as_ref() != Some(&now) {
+            self.command(Audio::Show(now.clone()));
+            self.now_playing = Some(now);
         }
     }
     fn retry(&mut self) {
@@ -598,6 +730,10 @@ impl App {
                 .remove(&Request::Audio(s, self.player.reciter.clone()));
             self.errors
                 .remove(&Request::Audio(1, self.player.reciter.clone()));
+            if let Some(voice) = self.voice() {
+                self.errors.remove(&Request::Surahs);
+                self.errors.remove(&Request::Audio(s, voice));
+            }
             self.queue_play(self.player.position);
         }
     }
@@ -634,6 +770,7 @@ impl App {
                 self.player.state = Playback::Playing;
                 if starting
                     && !self.player.basmala
+                    && !self.player.translating
                     && let Some([s, a]) = self.player.verse
                 {
                     self.store.mark(s, a, Some(&self.player.reciter));
@@ -649,7 +786,11 @@ impl App {
             AudioStatus::Ended => self.advance(),
             AudioStatus::Error => {
                 self.player.state = Playback::Error;
-                self.player.error = Some(event.message);
+                self.player.error = Some(if self.player.translating {
+                    NO_TRANSLATION.into()
+                } else {
+                    event.message
+                });
             }
         }
         true
@@ -791,6 +932,11 @@ impl App {
                 if let Some(i) = index.filter(|&i| i < REPEATS.len()) {
                     st.repeat = i;
                     self.player.repeats = REPEATS[i].max(0);
+                }
+            }
+            "spoken" => {
+                if let Some((_, id)) = index.and_then(|i| store::SPOKEN.get(i)) {
+                    st.spoken = (*id).into();
                 }
             }
             "volume" => {
@@ -1039,6 +1185,7 @@ impl App {
             "set" => return self.setting(tail, kind, &value),
             "range" => {
                 let [s, a] = self.player.verse.unwrap_or(self.reader);
+                self.scope_range(s);
                 let mut range = self.player.range.unwrap_or([a, a]);
                 if tail == "on" {
                     self.player.loop_range = value.as_bool() == Some(true);
@@ -1251,6 +1398,7 @@ fn run(mut app: App, inbox: Receiver<Message>, mut out: impl Write) -> io::Resul
             }
             Ok(Message::Data(req, result)) => app.complete(req, result),
             Ok(Message::Audio(event)) => app.on_audio(event),
+            Ok(Message::Button(button)) => app.press(button),
             Ok(Message::Eof) | Err(RecvTimeoutError::Disconnected) => break,
             Err(RecvTimeoutError::Timeout) => false,
         };
@@ -1258,6 +1406,7 @@ fn run(mut app: App, inbox: Receiver<Message>, mut out: impl Write) -> io::Resul
         if started && dirty {
             app.last_use = Instant::now();
             app.trimmed = false;
+            app.show_media();
             for (surface, value) in app.views() {
                 let line = value.to_string();
                 let mut hasher = DefaultHasher::new();
@@ -1292,5 +1441,18 @@ fn main() {
     ) && error.kind() != io::ErrorKind::BrokenPipe
     {
         eprintln!("Quran connection to Fenn failed: {error}");
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_ayahs_own_file_is_accepted() {
+        let url = "https://cdn.islamic.network/quran/audio/64/ur.khan/3709.mp3";
+        assert!(is_ayah_file(url, 3709));
+        assert!(!is_ayah_file(url, 3708));
+        assert!(!is_ayah_file(url, 709));
+        assert!(!is_ayah_file("https://cdn.islamic.network/3709/", 3709));
     }
 }

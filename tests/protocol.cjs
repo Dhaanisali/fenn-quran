@@ -19,6 +19,11 @@ function seed(key, data) {
 seed("surahs:v1",Array.from({length:114},(_,i)=>({n:i+1,ar:"اختبار",en:i===0?"Sample chapter":`Chapter ${i+1}`,meaning:"Fixture",place:"Meccan",ayahs:20})));
 seed("text:1:v1",{ayahs:Array(20).fill("اختبار العرض"),sajda:[],source:"Fixture"});
 seed("tr:en.sahih:1:v1",Array(20).fill("Test translation"));
+seed("text:2:v1",{ayahs:Array(20).fill("اختبار العرض"),sajda:[],source:"Fixture"});
+seed("tr:en.sahih:2:v1",Array(20).fill("Second translation"));
+// Playback stops at "audio unavailable", so these checks need no sound device or network.
+seed("au:ar.alafasy:1:v1",Array(20).fill([]));
+seed("au:ar.alafasy:2:v1",Array(20).fill([]));
 seed("aq-reciters:v1",[{id:"aq:ar.alafasy",name:"Test reciter",lang:"ar",kind:"recitation"}]);
 seed("qc-reciters:v1",[]);
 seed("ea-list:v1",{counts:Array(114).fill(20),reciters:{}});
@@ -108,9 +113,30 @@ async function main(){
     const settings=JSON.parse(fs.readFileSync(path.join(dir,"settings.json")));
     assert.equal(settings.reciter,qulReciter);
     assert.deepEqual(settings.fav_reciters,[qulReciter]);
+    const reciter=()=>JSON.parse(fs.readFileSync(path.join(dir,"settings.json"))).reciter;
+    act("nav:reciters");
+    act("rec:aq:ar.alafasy");
+    await expect(()=>reciter()==="aq:ar.alafasy","reciter choice was not saved");
+    act("resume");
+    await expect(()=>latest("badge").badge?.label==="1:11","Resume did not start the last ayah");
+    assert.equal(reciter(),"aq:ar.alafasy","Resume replaced the chosen reciter");
+    const spoken=()=>JSON.parse(fs.readFileSync(path.join(dir,"settings.json"))).spoken;
+    act("set:spoken","change",{index:1});
+    await expect(()=>spoken()==="aq:ur.khan","spoken translation did not turn on");
+    act("set:spoken","change",{index:0});
+    await expect(()=>spoken()==="","spoken translation did not turn off");
+    act("play:1:1");
+    act("nav:listen");
+    act("listen:more");
+    act("range:to","submit","5");
+    act("range:on","change",true);
+    await expect(()=>has(latest("page"),n=>n.id==="range:on"&&n.value===true),"ayah range did not turn on");
+    act("play:2:3");
+    await expect(()=>latest("badge").badge?.label==="2:3","second surah did not start");
+    await expect(()=>has(latest("page"),n=>n.id==="range:on"&&n.value===false),"ayah range carried over to another surah");
     send({type:"shutdown"});
     await expect(()=>child.exitCode===0,"unclean shutdown");
-    console.log("Passed legacy cache/library import, Arabic reader, note editing, bookmarks, taskbar toggle, Fenn hotkey and shutdown.");
+    console.log("Passed legacy cache/library import, Arabic reader, note editing, bookmarks, taskbar toggle, Fenn hotkey, reciter choice on resume, range scope and shutdown.");
 }
 main().catch(error=>{console.error(error.message);process.exitCode=1;})
     .finally(()=>{if(child.exitCode===null)child.kill();});

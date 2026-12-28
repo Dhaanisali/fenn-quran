@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Headphone buttons, media keys and Windows' media controls work: play, pause, stop, next and previous ayah.
+- *Spoken translation* reads each ayah's translation aloud after it, in Urdu (Shamshad Ali Khan) or English. Off by
+  default.
+
+### Changed
+- Recitations play through Windows' current media player instead of the legacy MCI interface.
+
+### Fixed
+- Pause and Stop no longer wait for the next ayah to load on a slow connection.
+- A repeated ayah range no longer carries over to another surah.
+- Resume keeps the reciter you chose instead of going back to the previous session's.
+
 ## 2.0.3 (2026-12-12)
 
 - Ported the plugin to native Rust for x64 Windows, using the v1.5.3 Fenn interface and existing saved data.
