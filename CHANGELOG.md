@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 (2026-12-30)
+
+### Changed
+- A new emerald and gold manuscript look: framed panels with an eight-point star and the Arabic surah name, surah bands, gold buttons and a matching header while reciting.
+- Choices such as font, size, spacing, speed and repeat are dropdowns instead of chips.
+- The taskbar popup and hover card are simpler and no longer show the reciter's name.
+
 ## 2.0.3 (2026-12-12)
 
 - Ported the plugin to native Rust for x64 Windows, using the v1.5.3 Fenn interface and existing saved data.

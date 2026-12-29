@@ -5,7 +5,7 @@
 <p align="center">
   Read the Quran and listen ayah by ayah in Fenn's notch and taskbar.
   <br>
-  <b>v2.0.3 · Native Rust · x64 Windows</b>
+  <b>v2.1.0 · Native Rust · x64 Windows</b>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 - **Listen verse by verse.** Follow the highlighted ayah as it plays, including Yasser Al-Dosari on Tarteel QUL.
 - **Understand as you read.** Translations right under each ayah.
 - **Pick up where you left off.** Bookmarks, notes, favourites and Continue reading.
-- **Light on memory.** The native Windows build keeps the v1.5.3 interface and streams audio as you listen.
+- **Light on memory.** The native Windows build streams audio as you listen.
 
 ## A quick look
 
@@ -41,15 +41,15 @@
 
 ## Install
 
-Use **Fenn 0.7 on x64 Windows**. Download the **Windows plugin ZIP** from the [v2.0.3 release](https://github.com/Dhaanisali/fenn-quran/releases/tag/v2.0.3). Extract it and place `plugin.toml` and `fenn-quran.exe` together in `%APPDATA%\Fenn\plugins\quran`, then restart Fenn. Press **Ctrl+Alt+U** to open Quran.
+Use **Fenn 0.7 on x64 Windows**. Download the **Windows plugin ZIP** from the [v2.1.0 release](https://github.com/Dhaanisali/fenn-quran/releases/tag/v2.1.0). Extract it and place `plugin.toml` and `fenn-quran.exe` together in `%APPDATA%\Fenn\plugins\quran`, then restart Fenn. Press **Ctrl+Alt+U** to open Quran.
 
 Upgrading from an earlier version? Keep `%APPDATA%\Fenn\plugin-data\quran` so your settings, bookmarks, notes, and listening position carry over. If you used the old Yasser ad-Dussary entry, your selection, favourite, and resume position transfer to **Yasser Al-Dosari (Murattal)** on Tarteel QUL.
 
-## What's new in v2.0.3
+## What's new in v2.1.0
 
-- Rebuilt in Rust with the same reader, listening screen, notch tiles, and taskbar controls shown below.
-- Added Tarteel's ayah-by-ayah recording for Yasser Al-Dosari.
-- Fixed Quran.com playback when an ayah file is missing, plus Listening retries and translation updates when reading and listening to different surahs.
+- A new emerald and gold manuscript look, with the Arabic surah name on each panel and band.
+- Dropdowns instead of chips for font, size, spacing, speed and repeat.
+- The screenshots on this page still show the previous look.
 
 ## Privacy
 
