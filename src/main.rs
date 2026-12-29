@@ -155,6 +155,9 @@ struct App {
     note_at: Verse,
     note: String,
     listen_more: bool,
+    /// The open dropdown, by the id of the setting it picks.
+    open: String,
+    page_width: f64,
     followed: Option<Verse>,
     jump_gen: u64,
     sleep: usize,
@@ -225,6 +228,8 @@ impl App {
             note_at: [1, 1],
             note: String::new(),
             listen_more: false,
+            open: String::new(),
+            page_width: 568.,
             followed: None,
             jump_gen: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -326,6 +331,7 @@ impl App {
         }
     }
     fn navigate(&mut self, screen: Screen) {
+        self.open.clear();
         if self.screen != screen {
             self.trail.push(self.screen);
             if self.trail.len() > 32 {
@@ -336,6 +342,7 @@ impl App {
         self.ensure_page();
     }
     fn back(&mut self) {
+        self.open.clear();
         self.screen = self.trail.pop().unwrap_or(Screen::Home);
         self.ensure_page();
     }
@@ -858,6 +865,29 @@ impl App {
         let subject = id.split(':').next().unwrap_or("");
         let tail = id.split_once(':').map_or("", |(_, rest)| rest);
         match subject {
+            "dd" => {
+                self.open = if self.open == tail {
+                    String::new()
+                } else {
+                    tail.into()
+                }
+            }
+            "pick" => {
+                let Some((key, i)) = tail.rsplit_once(':') else {
+                    return false;
+                };
+                let Ok(i) = i.parse::<u64>() else {
+                    return false;
+                };
+                let pick = Input {
+                    id: key.into(),
+                    kind: "change".into(),
+                    value: json!({"index": i}),
+                    ..Default::default()
+                };
+                self.open.clear();
+                self.action(pick, effects);
+            }
             "nav" => {
                 if tail == "back" {
                     self.back();
@@ -1175,6 +1205,10 @@ impl App {
             "layout" if input.target == "tile" && input.width > 0. && input.height > 0. => {
                 self.width = input.width;
                 self.height = input.height;
+                true
+            }
+            "layout" if input.target == "page" && input.width > 0. => {
+                self.page_width = input.width;
                 true
             }
             "hotkey" => {

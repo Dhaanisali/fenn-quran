@@ -6,7 +6,13 @@ use crate::{
 };
 use serde_json::{Value, json};
 
-const GOLD: &str = "#E3B341";
+const GOLD: &str = "#C9A24B";
+const PANEL: &str = "#12382D";
+const TRACK: &str = "#2F5A4A";
+const CREAM: &str = "#F4EBD0";
+const SOFT_GOLD: &str = "#E4C77A";
+const MUTED: &str = "#A8C4B8";
+const INK: &str = "#1B1503";
 const GREEN: &str = "#3FB950";
 const BLUE: &str = "#4EA8FF";
 const ROSE: &str = "#E06C9F";
@@ -38,9 +44,6 @@ fn text(label: impl AsRef<str>) -> Value {
 }
 fn strong(label: impl AsRef<str>) -> Value {
     node!("text","text":label.as_ref(),"bold":true)
-}
-fn title(label: impl AsRef<str>) -> Value {
-    node!("text","text":label.as_ref(),"size":"title","bold":true)
 }
 fn cap(label: impl AsRef<str>, color: &str, bold: bool) -> Value {
     let mut n = node!("text","text":label.as_ref(),"size":"small","color":color);
@@ -163,9 +166,6 @@ fn ring(value: f64, size: u16, color: &str, label: &str) -> Value {
 fn toggle(id: &str, value: bool) -> Value {
     node!("toggle","id":id,"value":value)
 }
-fn chips(id: &str, options: impl serde::Serialize, selected: usize) -> Value {
-    node!("chips","id":id,"options":options,"selected":selected)
-}
 fn slider(value: f64) -> Value {
     node!("slider","id":"set:volume","value":(value*100.).round()/100.,"min":0,"max":1,"step":0.05)
 }
@@ -249,7 +249,8 @@ impl App {
     }
     fn ink(&self, role: &str) -> [u8; 3] {
         match (role, self.dark) {
-            ("accent", _) => parse_color(self.tint("accent")).unwrap_or([124, 92, 255]),
+            ("accent", true) => [228, 199, 122],
+            ("accent", false) => [122, 90, 20],
             ("dim", true) => [163, 163, 163],
             ("dim", false) => [94, 94, 94],
             ("faint", true) => [122, 122, 122],
@@ -280,19 +281,27 @@ impl App {
         self.arabic(value, size, color, 0, false)
     }
     fn badge(&self, name: &str, color: &str, size: u16, fill: bool) -> Value {
-        let color = self.tint(color);
+        let color = if color == ORANGE { ORANGE } else { self.gold() };
         let r = f64::from(size) / 2.;
-        canvas(
-            size,
-            size,
-            vec![
-                node!("circle","x":r,"y":r,"r":r,"fill":format!("{color}2E")),
-                glyph(r, r, name, (f64::from(size) * 0.54) as u16, color, fill),
-            ],
-        )
+        let mut shapes = star(r, r, r, &format!("{color}26")).to_vec();
+        // These two turn into blobs when filled.
+        let fill = fill && !matches!(name, "info" | "list-bullets");
+        shapes.push(glyph(
+            r,
+            r,
+            name,
+            (f64::from(size) * 0.58) as u16,
+            color,
+            fill,
+        ));
+        canvas(size, size, shapes)
+    }
+    /// Darker on the light theme, so it stays readable on the page.
+    fn gold(&self) -> &'static str {
+        if self.dark { GOLD } else { "#8A6616" }
     }
     fn ayah_badge(&self, a: u16, active: bool, sajda: bool) -> Value {
-        let accent = self.tint("accent");
+        let accent = self.gold();
         let mut circle = node!("circle","x":15,"y":15,"r":14,"fill":if active{accent.to_owned()}else{format!("{accent}24")},"width":1.2);
         if !active {
             circle["stroke"] = format!("{accent}80").into();
@@ -344,6 +353,140 @@ impl App {
         }
         line(n, vec![], 8)
     }
+    fn page_canvas(&self) -> f64 {
+        self.page_width.max(300.) - 4.
+    }
+    /// The manuscript panel: a gold frame, a star medallion and up to three lines.
+    /// Canvas words never wrap, so no ayah or translation text goes here.
+    fn hero(
+        &self,
+        w: f64,
+        mark: (&str, &str),
+        eyebrow: &str,
+        name: &str,
+        detail: &str,
+        progress: Option<f64>,
+    ) -> Value {
+        let (glyph, arabic) = mark;
+        let h = if progress.is_some() { 108. } else { 96. };
+        let mut shapes = vec![
+            rect(0., 0., w, h, 12., PANEL),
+            node!("rect","x":6,"y":6,"w":w - 12.,"h":h - 12.,"radius":8,"stroke":GOLD,"width":1),
+        ];
+        shapes.extend(star(38., 46., 24., GOLD));
+        shapes.push(circle(38., 46., 14., PANEL));
+        shapes.push(node!("icon","x":38,"y":46,"icon":glyph,"size":16,"color":CREAM,"fill":true));
+        // The Arabic name sits on the right and the words stop before it.
+        let side = if arabic.is_empty() {
+            16.
+        } else if w > 400. {
+            190.
+        } else {
+            92.
+        };
+        let room = ((w - 72. - side) / 6.5) as usize;
+        shapes.extend([
+            words_on(72., 25., &clip(eyebrow, room), 11, SOFT_GOLD, false),
+            words_on(72., 46., &clip(name, room * 7 / 10), 19, CREAM, true),
+            words_on(72., 67., &clip(detail, room), 12, MUTED, false),
+        ]);
+        if !arabic.is_empty() {
+            let size = if w > 400. { 30 } else { 21 };
+            shapes.push(node!("text","x":w - 18.,"y":46,"text":arabic,"size":size,"color":SOFT_GOLD,"anchor":"end"));
+        }
+        if let Some(done) = progress {
+            let bar = w - 36.;
+            shapes.push(rect(18., h - 20., bar, 4., 2., TRACK));
+            if done > 0. {
+                let part = (bar * done.min(1.)).max(4.);
+                shapes.push(rect(18., h - 20., part, 4., 2., GOLD));
+            }
+        }
+        node!("canvas","width":w,"height":h,"shapes":shapes)
+    }
+    /// A button in gold, because Fenn's own buttons only come in the theme's accent.
+    fn gold_button(&self, id: &str, w: f64, label: &str, glyph: &str, primary: bool) -> Value {
+        let ink = if primary { INK } else { SOFT_GOLD };
+        let mut face = rect(1., 1., w - 2., 32., 9., if primary { GOLD } else { PANEL });
+        face["stroke"] = GOLD.into();
+        face["width"] = 1.into();
+        let half = label.chars().count() as f64 * 3.3;
+        let mut text = words_on(w / 2. + 10., 17., label, 13, ink, true);
+        text["anchor"] = "center".into();
+        node!("canvas","id":id,"width":w,"height":34,"shapes":[
+            face,
+            node!("icon","x":w / 2. - half - 4.,"y":17,"icon":glyph,"size":15,"color":ink,"fill":true),
+            text,
+        ])
+    }
+    /// A clickable surah band: number in a star, name, and the Arabic name on the right.
+    fn surah_band(&self, id: &str, w: f64, n: u64, names: (&str, &str, &str), on: bool) -> Value {
+        let (name, detail, arabic) = names;
+        let h = if detail.is_empty() { 46. } else { 50. };
+        let mut face = rect(1., 1., w - 2., h - 2., 10., PANEL);
+        if on {
+            face["stroke"] = GOLD.into();
+            face["width"] = 1.5.into();
+        }
+        let mut shapes = vec![face];
+        let mid = h / 2.;
+        shapes.extend(star(24., mid, 16., GOLD));
+        shapes.push(circle(24., mid, 10., PANEL));
+        let mut number = words_on(24., mid, &n.to_string(), 10, CREAM, true);
+        number["anchor"] = "center".into();
+        shapes.push(number);
+        // A third-width tile has no room for both names.
+        let wide = w > 300.;
+        let room = ((w - if wide { 130. } else { 52. }) / 7.) as usize;
+        if detail.is_empty() {
+            shapes.push(words_on(46., mid, &clip(name, room), 13, CREAM, true));
+        } else {
+            shapes.push(words_on(48., 17., &clip(name, room), 13, CREAM, true));
+            shapes.push(words_on(48., 34., &clip(detail, room), 11, MUTED, false));
+        }
+        if wide {
+            shapes.push(node!("text","x":w - 12.,"y":mid,"text":arabic,"size":19,"color":SOFT_GOLD,"anchor":"end"));
+        }
+        node!("canvas","id":id,"width":w,"height":h,"shapes":shapes)
+    }
+    /// Fenn has no select: a row showing the value, with the choices listed under it while open.
+    #[allow(clippy::too_many_arguments)]
+    fn dropdown(
+        &self,
+        id: &str,
+        name: &str,
+        detail: &str,
+        options: &[&str],
+        selected: usize,
+        glyph: &str,
+        color: &str,
+    ) -> Vec<Value> {
+        let current = options.get(selected).copied().unwrap_or("");
+        let button = btn(&format!("dd:{id}"), current, "caret-up-down", false, false);
+        let mut nodes = vec![self.setting_row(name, detail, Some(button), glyph, color)];
+        if self.open == id {
+            nodes.push(list(
+                options
+                    .iter()
+                    .enumerate()
+                    .map(|(i, option)| {
+                        let chosen = i == selected;
+                        let mut choice = item(
+                            format!("pick:{id}:{i}"),
+                            *option,
+                            "",
+                            if chosen { "check-circle" } else { glyph },
+                        );
+                        if chosen {
+                            choice["selected"] = true.into();
+                        }
+                        choice
+                    })
+                    .collect(),
+            ));
+        }
+        nodes
+    }
     fn header(
         &self,
         name: &str,
@@ -352,17 +495,22 @@ impl App {
         back: bool,
         right: Vec<Value>,
     ) -> Value {
+        let sky = self.hero(
+            self.page_canvas(),
+            (glyph, ""),
+            "Quran",
+            name,
+            subtitle,
+            None,
+        );
         let mut left = vec![];
         if back {
             left.push(tip(btn("nav:back", "", "caret-left", false, false), "Back"));
         }
-        left.push(self.badge(glyph, "", 34, true));
-        let mut content = vec![title(name)];
-        if !subtitle.is_empty() {
-            content.push(caption(subtitle));
+        if left.is_empty() && right.is_empty() {
+            return sky;
         }
-        left.push(col(content, 0));
-        line(left, right, 10)
+        col(vec![sky, line(left, right, 10)], 8)
     }
     fn setting_row(
         &self,
@@ -713,26 +861,19 @@ impl App {
 
     fn surah_item(&self, s: &Value, prefix: &str, selected: bool) -> Value {
         let n = numeral(&s["n"]);
-        let mut row = item(
-            format!("{prefix}:{n}"),
-            format!("{n}. {}", str_at(s, "en")),
-            &format!(
-                "{} · {} ayahs · {}",
-                str_at(s, "meaning"),
-                numeral(&s["ayahs"]),
-                str_at(s, "place")
-            ),
-            if str_at(s, "place") == "Meccan" {
-                "moon-stars"
-            } else {
-                "mosque"
-            },
+        let detail = format!(
+            "{} · {} ayahs · {}",
+            str_at(s, "meaning"),
+            numeral(&s["ayahs"]),
+            str_at(s, "place")
         );
-        row["trailing"] = s["ar"].clone();
-        if selected {
-            row["selected"] = true.into();
-        }
-        row
+        self.surah_band(
+            &format!("{prefix}:{n}"),
+            self.page_canvas(),
+            n,
+            (str_at(s, "en"), &detail, str_at(s, "ar")),
+            selected,
+        )
     }
     fn home(&self) -> Vec<Value> {
         let q = self.home_query.trim();
@@ -804,47 +945,60 @@ impl App {
                 btn("resume", "Play", "play", starts.is_empty(), true),
             ));
         }
-        if starts.len() == 2 {
-            blocks.push(grid(
-                2,
-                starts
-                    .into_iter()
-                    .map(|(i, color, t, d, b)| {
-                        card(
-                            vec![
-                                line(vec![self.badge(i, color, 34, true)], vec![], 8),
-                                words(t, &d, 0),
-                                b,
-                            ],
-                            8,
-                            12,
-                        )
-                    })
-                    .collect(),
-                8,
+        let w = self.page_canvas();
+        if starts.is_empty() {
+            blocks.push(self.hero(
+                w,
+                ("book-open-text", ""),
+                "Assalamu alaikum",
+                "The Holy Quran",
+                "Pick a surah to read or listen to",
+                None,
             ));
-        } else if let Some((i, color, t, d, b)) = starts.pop() {
-            blocks.push(card(
-                vec![
-                    line(
-                        vec![self.badge(i, color, 38, true), words(t, &d, 0)],
-                        vec![],
-                        12,
-                    ),
-                    b,
-                ],
-                10,
-                12,
-            ));
+        } else {
+            let (glyph, _, eyebrow, detail, _) = &starts[0];
+            let (name, place) = detail.split_once(" · ").unwrap_or((detail, ""));
+            let progress = self.player.verse.map(|_| self.chapter_progress());
+            let s = self
+                .player
+                .verse
+                .map(|v| v[0])
+                .or(self.store.library.last_read.map(|v| v[0]))
+                .or(self.store.library.session.as_ref().map(|r| r.s));
+            let arabic = s
+                .and_then(|s| self.surah(s))
+                .map_or("", |m| str_at(m, "ar"));
+            blocks.push(self.hero(w, (glyph, arabic), eyebrow, name, place, progress));
+            let each = (w - 8. * (starts.len() - 1) as f64) / starts.len() as f64;
+            let buttons: Vec<_> = starts
+                .iter()
+                .enumerate()
+                .map(|(i, (glyph, _, what, detail, button))| {
+                    let id = button["id"].as_str().unwrap_or("");
+                    tip(
+                        self.gold_button(id, each, what, glyph, i == 0),
+                        &format!("{what} · {detail}"),
+                    )
+                })
+                .collect();
+            blocks.push(grid(buttons.len(), buttons, 8));
         }
         blocks.push(self.section("Quick open", "lightning", None));
+        let third = (self.page_canvas() - 12.) / 3.;
         blocks.push(grid(
             3,
             [1, 18, 36, 55, 56, 67]
                 .iter()
                 .map(|&s| {
+                    let arabic = self.surah(s).map_or("", |m| str_at(m, "ar"));
                     tip(
-                        btn(&format!("qs:{s}"), &self.name(s), "book-open", false, true),
+                        self.surah_band(
+                            &format!("qs:{s}"),
+                            third,
+                            s.into(),
+                            (&self.name(s), "", arabic),
+                            false,
+                        ),
                         &format!("Surah {s}"),
                     )
                 })
@@ -861,15 +1015,16 @@ impl App {
             .collect();
         if !favourites.is_empty() {
             blocks.push(self.section("Favourites", "star", Some(favourites.len())));
-            blocks.push(list(favourites));
+            blocks.push(col(favourites, 6));
         }
         let surahs = rows(surahs);
         blocks.push(self.section("All surahs", "list-bullets", Some(surahs.len())));
-        blocks.push(list(
+        blocks.push(col(
             surahs
                 .iter()
                 .map(|s| self.surah_item(s, "s", numeral(&s["n"]) == u64::from(self.reader[0])))
                 .collect(),
+            6,
         ));
         blocks.push(note(format!("{CREDIT} · Enjoying it? {REVIEW}"), "faint"));
         blocks
@@ -910,7 +1065,7 @@ impl App {
             .map(|s| self.surah_item(s, "s", false))
             .collect();
         if !names.is_empty() {
-            blocks.extend([self.section("Surahs", "list-bullets", None), list(names)]);
+            blocks.extend([self.section("Surahs", "list-bullets", None), col(names, 6)]);
         }
         if q.chars().count() >= 2 && !has_reference {
             blocks.push(list(vec![item(
@@ -924,6 +1079,9 @@ impl App {
             blocks.push(note("Type a little more…", "dim"));
         }
         blocks
+    }
+    fn arabic_of(&self, s: u16) -> &str {
+        self.surah(s).map_or("", |m| str_at(m, "ar"))
     }
     fn chapter_title(&self, s: u16) -> String {
         self.surah(s)
@@ -1003,65 +1161,76 @@ impl App {
             )
         })
     }
+    /// One emerald row while the surah is reciting, so the ayahs keep their room.
+    fn reciting_header(&self, s: u16, fav: bool) -> Value {
+        let square = |id: &str, name: &str, filled: bool| {
+            let mut face = rect(1., 1., 38., 48., 10., PANEL);
+            face["stroke"] = GOLD.into();
+            face["width"] = 1.into();
+            node!("canvas","id":id,"width":40,"height":50,"shapes":[
+                face,
+                node!("icon","x":20,"y":25,"icon":name,"size":18,"color":SOFT_GOLD,"fill":filled),
+            ])
+        };
+        let detail = self.surah(s).map_or_else(String::new, |m| {
+            format!("{} · {} ayahs", str_at(m, "meaning"), numeral(&m["ayahs"]))
+        });
+        row(
+            vec![
+                tip(square("nav:back", "caret-left", false), "Back"),
+                self.surah_band(
+                    "reciting",
+                    self.page_canvas() - 92.,
+                    s.into(),
+                    (&self.name(s), &detail, self.arabic_of(s)),
+                    true,
+                ),
+                tip(
+                    square(&format!("fav:{s}"), "star", fav),
+                    if fav {
+                        "Remove from favourites"
+                    } else {
+                        "Add to favourites"
+                    },
+                ),
+            ],
+            6,
+        )
+    }
     fn reader_hero(&self, s: u16) -> Value {
         let fav = self.store.library.fav_surahs.contains(&s);
         let compact = self.player.verse.is_some_and(|v| v[0] == s);
         let meta = self.surah(s);
-        let mut labels = vec![title(self.chapter_title(s))];
-        if let Some(m) = meta {
-            labels.push(caption(format!(
-                "{} · {} ayahs · {}",
-                str_at(m, "meaning"),
-                m["ayahs"],
-                str_at(m, "place")
-            )));
-        }
-        let top = line(
-            vec![
-                tip(btn("nav:back", "", "caret-left", false, false), "Back"),
-                self.badge(
-                    if meta.is_some_and(|m| str_at(m, "place") == "Meccan") {
-                        "moon-stars"
-                    } else {
-                        "mosque"
-                    },
-                    GOLD,
-                    36,
-                    true,
-                ),
-                col(labels, 0),
-            ],
-            vec![if compact {
-                self.fav_star(s, fav)
-            } else {
-                self.chapter_arabic(s, "title", "accent")
-            }],
-            10,
-        );
         if compact {
-            return card(vec![top], 8, 12);
+            return self.reciting_header(s, fav);
         }
-        card(
+        let place = meta.map_or("", |m| str_at(m, "place"));
+        let detail = meta.map_or_else(String::new, |m| {
+            format!("{} · {} ayahs", str_at(m, "meaning"), m["ayahs"])
+        });
+        col(
             vec![
-                top,
+                self.hero(
+                    self.page_canvas(),
+                    ("book-open-text", meta.map_or("", |m| str_at(m, "ar"))),
+                    place,
+                    &self.chapter_title(s),
+                    &detail,
+                    None,
+                ),
                 line(
                     vec![
+                        tip(btn("nav:back", "", "caret-left", false, false), "Back"),
                         self.fav_star(s, fav),
-                        caption(if fav {
-                            "Favourite"
-                        } else {
-                            "Add to favourites"
-                        }),
                     ],
                     vec![tip(
-                        btn("pl:surah", "Play surah", "play", true, false),
+                        self.gold_button("pl:surah", 140., "Play surah", "play", true),
                         "Listen to the whole surah",
                     )],
                     8,
                 ),
             ],
-            10,
-            12,
+            8,
         )
     }
     fn reader_footer(&self, s: u16, start: u16, end: u16, total: u16, data: &Value) -> Value {
@@ -1451,11 +1620,26 @@ impl App {
         }
         blocks.push(card(
             vec![
-                self.setting_row("Repeat each ayah", "", None, "repeat-once", GREEN),
-                chips("set:repeat", REPEAT_LABELS, st.repeat),
-                self.setting_row("Speed", "", None, "gauge", GREEN),
-                chips("set:speed", SPEED_LABELS, st.speed),
-            ],
+                self.dropdown(
+                    "set:repeat",
+                    "Repeat each ayah",
+                    "How many times each one plays",
+                    &REPEAT_LABELS,
+                    st.repeat,
+                    "repeat-once",
+                    GREEN,
+                ),
+                self.dropdown(
+                    "set:speed",
+                    "Speed",
+                    "How fast it is recited",
+                    &SPEED_LABELS,
+                    st.speed,
+                    "gauge",
+                    GREEN,
+                ),
+            ]
+            .concat(),
             8,
             12,
         ));
@@ -1497,9 +1681,22 @@ impl App {
                             BLUE,
                         ),
                         slider(st.volume),
-                        self.setting_row("Sleep timer", &self.sleep_label(), None, "moon", ROSE),
-                        chips("set:sleep", SLEEP_LABELS, self.sleep),
-                    ],
+                    ]
+                    .into_iter()
+                    .chain(
+                        self.dropdown(
+                            "set:sleep",
+                            "Sleep timer",
+                            &Some(self.sleep_label())
+                                .filter(|label| !label.is_empty())
+                                .unwrap_or_else(|| "Stops the recitation later".into()),
+                            &SLEEP_LABELS,
+                            self.sleep,
+                            "moon",
+                            ROSE,
+                        ),
+                    )
+                    .collect(),
                     8,
                     12,
                 ),
@@ -1810,7 +2007,7 @@ impl App {
             .map(|r| self.surah_item(r, "s", false))
             .collect();
         if !names.is_empty() {
-            blocks.extend([self.section("Surahs", "list-bullets", None), list(names)]);
+            blocks.extend([self.section("Surahs", "list-bullets", None), col(names, 6)]);
         }
         if let Some(key) = &self.search {
             if let Some(err) = self.retry_banner("Search failed", key, "search:go") {
@@ -1960,7 +2157,7 @@ impl App {
         if !fav.is_empty() {
             blocks.extend([
                 self.section("Favourite surahs", "star", Some(fav.len())),
-                list(fav),
+                col(fav, 6),
             ]);
         }
         blocks
@@ -2089,17 +2286,16 @@ impl App {
                 .collect::<Vec<_>>()
                 .join(", ")
         };
-        let mut reading = vec![
-            self.section("Reading", "book-open-text", None),
-            self.setting_row(
-                "Arabic font",
-                "The script used for the Quran text",
-                None,
-                "text-aa",
-                BLUE,
-            ),
-            chips("set:arabic_font", labels, index),
-        ];
+        let mut reading = vec![self.section("Reading", "book-open-text", None), divider()];
+        reading.extend(self.dropdown(
+            "set:arabic_font",
+            "Arabic font",
+            "The script used for the Quran text",
+            &labels,
+            index,
+            "text-aa",
+            BLUE,
+        ));
         if let Some(sample) = self.ayah(1, 1) {
             reading.push(card(
                 vec![self.arabic(sample, self.arabic_size(), "text", 490, false)],
@@ -2107,15 +2303,25 @@ impl App {
                 10,
             ));
         }
+        reading.extend(self.dropdown(
+            "set:arabic_size",
+            "Arabic text size",
+            "For the ayahs you read",
+            &["S", "M", "L", "XL"],
+            st.arabic_size,
+            "text-t",
+            BLUE,
+        ));
+        reading.extend(self.dropdown(
+            "set:spacing",
+            "Spacing",
+            "Room around each ayah",
+            &["Compact", "Comfortable", "Airy"],
+            st.spacing,
+            "arrows-out-line-vertical",
+            BLUE,
+        ));
         reading.extend([
-            self.setting_row("Arabic text size", "", None, "text-t", BLUE),
-            chips("set:arabic_size", ["S", "M", "L", "XL"], st.arabic_size),
-            self.setting_row("Spacing", "", None, "arrows-out-line-vertical", BLUE),
-            chips(
-                "set:spacing",
-                ["Compact", "Comfortable", "Airy"],
-                st.spacing,
-            ),
             divider(),
             self.setting_row(
                 "Follow the recitation",
@@ -2136,6 +2342,32 @@ impl App {
                 BLUE,
             ),
         ]);
+        let mut listening = vec![
+            self.section("Listening", "headphones", None),
+            divider(),
+            self.setting_row(
+                "Reciter",
+                &self.narrator(&st.reciter),
+                Some(btn(
+                    "nav:reciters",
+                    "Change",
+                    "microphone-stage",
+                    false,
+                    false,
+                )),
+                "microphone-stage",
+                GREEN,
+            ),
+        ];
+        listening.extend(self.dropdown(
+            "set:speed",
+            "Speed",
+            "How fast it is recited",
+            &SPEED_LABELS,
+            st.speed,
+            "gauge",
+            GREEN,
+        ));
         vec![
             self.header(
                 "Settings",
@@ -2146,66 +2378,54 @@ impl App {
             ),
             card(reading, 10, 12),
             card(
-                vec![
-                    self.section("Listening", "headphones", None),
-                    self.setting_row(
-                        "Reciter",
-                        &self.narrator(&st.reciter),
-                        Some(btn(
-                            "nav:reciters",
-                            "Change",
-                            "microphone-stage",
-                            false,
-                            false,
-                        )),
-                        "microphone-stage",
-                        GREEN,
-                    ),
-                    self.setting_row("Speed", "", None, "gauge", GREEN),
-                    chips("set:speed", SPEED_LABELS, st.speed),
-                    divider(),
-                    self.setting_row(
-                        "Play continuously",
-                        "Next ayah starts by itself",
-                        Some(toggle("set:continuous", st.continuous)),
-                        "repeat",
-                        GREEN,
-                    ),
-                    self.setting_row(
-                        "Continue to the next surah",
-                        "When a surah ends",
-                        Some(toggle("set:auto_next_surah", st.auto_next_surah)),
-                        "skip-forward",
-                        GREEN,
-                    ),
-                    self.setting_row(
-                        "Recite Bismillah first",
-                        "Before every surah except At-Tawbah",
-                        Some(toggle("set:basmala_audio", st.basmala_audio)),
-                        "sparkle",
-                        GOLD,
-                    ),
-                    self.setting_row(
-                        "Show on the notch while playing",
-                        "A ring and the ayah (2:255) in Fenn's top pill",
-                        Some(toggle("set:notch", st.notch)),
-                        "circle-half",
-                        ROSE,
-                    ),
-                    self.setting_row(
-                        "Show on Fenn's taskbar",
-                        "What's playing, with controls on click",
-                        Some(toggle("set:taskbar", st.taskbar)),
-                        "squares-four",
-                        ROSE,
-                    ),
-                ],
+                {
+                    listening.extend([
+                        divider(),
+                        self.setting_row(
+                            "Play continuously",
+                            "Next ayah starts by itself",
+                            Some(toggle("set:continuous", st.continuous)),
+                            "repeat",
+                            GREEN,
+                        ),
+                        self.setting_row(
+                            "Continue to the next surah",
+                            "When a surah ends",
+                            Some(toggle("set:auto_next_surah", st.auto_next_surah)),
+                            "skip-forward",
+                            GREEN,
+                        ),
+                        self.setting_row(
+                            "Recite Bismillah first",
+                            "Before every surah except At-Tawbah",
+                            Some(toggle("set:basmala_audio", st.basmala_audio)),
+                            "sparkle",
+                            GOLD,
+                        ),
+                        self.setting_row(
+                            "Show on the notch while playing",
+                            "A ring and the ayah (2:255) in Fenn's top pill",
+                            Some(toggle("set:notch", st.notch)),
+                            "circle-half",
+                            ROSE,
+                        ),
+                        self.setting_row(
+                            "Show on Fenn's taskbar",
+                            "What's playing, with controls on click",
+                            Some(toggle("set:taskbar", st.taskbar)),
+                            "squares-four",
+                            ROSE,
+                        ),
+                    ]);
+                    listening
+                },
                 10,
                 12,
             ),
             card(
                 vec![
                     self.section("Storage", "hard-drives", None),
+                    divider(),
                     self.setting_row(
                         "Cache text and lists",
                         &format!(
@@ -2231,6 +2451,7 @@ impl App {
             card(
                 vec![
                     self.section("About", "heart", None),
+                    divider(),
                     self.setting_row("Quran for Fenn", CREDIT, None, "book-open-text", ROSE),
                     self.setting_row("Enjoying it?", REVIEW, None, "star", GOLD),
                 ],
@@ -2240,6 +2461,7 @@ impl App {
             card(
                 vec![
                     self.section("Shortcuts and sources", "info", None),
+                    divider(),
                     self.setting_row(
                         "Keyboard",
                         "Space play/pause · Left/Right previous/next ayah · B bookmark · Esc back",
@@ -2435,13 +2657,6 @@ impl App {
         }
         info
     }
-    fn playback_detail(&self, s: u16, a: u16) -> String {
-        let where_ = self.where_(s, a);
-        self.known_reciter(&self.player.reciter).map_or_else(
-            || where_.clone(),
-            |r| format!("{where_} · {}", str_at(r, "name")),
-        )
-    }
     fn preview_view(&self) -> Value {
         let content = if self.live() {
             let [s, a] = self.player.verse.unwrap_or(self.reader);
@@ -2457,34 +2672,13 @@ impl App {
                     (self.chapter_progress() * 100.).round_ties_even()
                 )
             };
-            col(
-                vec![
-                    line(
-                        vec![
-                            icon(
-                                self.state_icon(),
-                                20,
-                                if self.player.state == Playback::Error {
-                                    "orange"
-                                } else {
-                                    "accent"
-                                },
-                                true,
-                            ),
-                            words(&self.name(s), &self.playback_detail(s, a), 0),
-                        ],
-                        vec![self.chapter_arabic(s, "body", "text")],
-                        10,
-                    ),
-                    col(
-                        vec![
-                            progress(self.player.progress()),
-                            line(vec![caption(self.state_label())], vec![caption(time)], 8),
-                        ],
-                        4,
-                    ),
-                ],
-                8,
+            self.hero(
+                256.,
+                (self.state_icon(), ""),
+                &format!("{} · {time}", self.state_label()),
+                &self.name(s),
+                &self.where_(s, a),
+                Some(self.player.progress()),
             )
         } else {
             let lib = &self.store.library;
@@ -2497,37 +2691,37 @@ impl App {
             };
             col(
                 vec![
-                    line(
-                        vec![
-                            icon("book-open-text", 22, "accent", true),
-                            words("Quran", &detail, 0),
-                        ],
-                        vec![],
-                        10,
+                    self.hero(
+                        256.,
+                        ("book-open-text", ""),
+                        "Read and listen",
+                        "Quran",
+                        &detail,
+                        None,
                     ),
                     caption("Click for options · Right-click for the menu"),
                 ],
                 8,
             )
         };
-        node!("column","children":[content,space(40)])
+        // Only the idle card's caption gets cut off without the extra room.
+        let mut children = vec![content];
+        if !self.live() {
+            children.push(space(40));
+        }
+        node!("column","children":children)
     }
     fn popup_view(&self) -> Value {
         if self.live() {
             let [s, a] = self.player.verse.unwrap_or(self.reader);
             let error = self.player.state == Playback::Error;
-            let mut items = vec![line(
-                vec![
-                    self.progress_ring(
-                        self.chapter_progress(),
-                        self.state_icon(),
-                        42,
-                        if error { ORANGE } else { "" },
-                    ),
-                    words(&self.chapter_title(s), &self.playback_detail(s, a), 0),
-                ],
-                vec![self.chapter_arabic(s, "body", "accent")],
-                10,
+            let mut items = vec![self.hero(
+                332.,
+                (self.state_icon(), self.arabic_of(s)),
+                self.state_label(),
+                &self.chapter_title(s),
+                &self.where_(s, a),
+                Some(self.chapter_progress()),
             )];
             let body = if self.player.basmala {
                 self.basmala("title", "accent", 294)
@@ -2548,7 +2742,15 @@ impl App {
             return node!("column","children":[col(items,10)]);
         }
         let lib = &self.store.library;
-        let mut items = vec![];
+        let mut items = vec![self.hero(
+            332.,
+            ("book-open-text", ""),
+            "Assalamu alaikum",
+            "The Holy Quran",
+            "Read, listen and keep your place",
+            None,
+        )];
+        let empty = lib.last_read.is_none() && lib.session.is_none();
         if let Some([s, a]) = lib.last_read {
             items.extend([
                 line(
@@ -2589,22 +2791,8 @@ impl App {
                 divider(),
             ]);
         }
-        if items.is_empty() {
-            items.extend([
-                card(
-                    vec![line(
-                        vec![
-                            icon("book-open-text", 20, "accent", true),
-                            words("Start reading", "Pick a surah to read or listen to.", 0),
-                        ],
-                        vec![],
-                        8,
-                    )],
-                    8,
-                    10,
-                ),
-                divider(),
-            ]);
+        if empty {
+            items.push(caption("Pick a surah to read or listen to."));
         }
         items.extend([
             line(
@@ -2758,7 +2946,7 @@ fn parse_color(value: &str) -> Option<[u8; 3]> {
 fn section_color(glyph: &str) -> &'static str {
     match glyph {
         "star" | "bookmark-simple" => GOLD,
-        "lightning" => ORANGE,
+        "lightning" => GOLD,
         "list-bullets" | "translate" | "magnifying-glass" => BLUE,
         "headphones" | "microphone-stage" => GREEN,
         "clock-counter-clockwise" | "info" => VIOLET,
@@ -2766,4 +2954,29 @@ fn section_color(glyph: &str) -> &'static str {
         "heart" => ROSE,
         _ => "",
     }
+}
+/// Canvas words neither wrap nor shrink.
+fn clip(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.into();
+    }
+    s.chars().take(max - 1).chain(['…']).collect()
+}
+fn rect(x: f64, y: f64, w: f64, h: f64, radius: f64, fill: &str) -> Value {
+    node!("rect","x":x,"y":y,"w":w,"h":h,"radius":radius,"fill":fill)
+}
+fn circle(x: f64, y: f64, r: f64, fill: &str) -> Value {
+    node!("circle","x":x,"y":y,"r":r,"fill":fill)
+}
+/// `y` is the middle of the text.
+fn words_on(x: f64, y: f64, text: &str, size: u8, color: &str, bold: bool) -> Value {
+    node!("text","x":x,"y":y,"text":text,"size":size,"color":color,"anchor":"start","bold":bold)
+}
+/// The eight-pointed star of Islamic ornament: two squares, one turned by 45 degrees.
+fn star(x: f64, y: f64, r: f64, fill: &str) -> [Value; 2] {
+    let d = (r * std::f64::consts::FRAC_1_SQRT_2 * 10.).round() / 10.;
+    [
+        node!("polygon","points":[[x, y - r], [x + r, y], [x, y + r], [x - r, y]],"fill":fill),
+        node!("polygon","points":[[x - d, y - d], [x + d, y - d], [x + d, y + d], [x - d, y + d]],"fill":fill),
+    ]
 }

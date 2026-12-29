@@ -60,11 +60,13 @@ async function main(){
     assert.ok(has(latest("preview"),n=>n.type==="spacer"&&n.size===40));
     assert.ok(has(latest("popup"),n=>n.id==="bar:open"&&n.label==="Open Quran"));
     send({type:"theme",dark:false,accent:"#1A7F64"});
-    await expect(()=>has(latest("page"),n=>n.type==="circle"&&n.fill==="#1A7F642E")||
-        has(latest("page"),n=>n.type==="circle"&&n.fill==="#1A7F6424"),"light theme accent did not reach Home");
+    await expect(()=>has(latest("page"),n=>n.type==="polygon"&&n.fill==="#8A661626"),"light theme did not reach Home");
     send({type:"theme",dark:true,accent:"#7C5CFF"});
     act("qs:1");
     await expect(()=>has(latest("page"),n=>n.id==="play:1:1"),"Quick open failed");
+    act("play:1:1");
+    await expect(()=>has(latest("page"),n=>n.id==="reciting")&&has(latest("page"),n=>n.id==="fav:1"),"reciting header missing");
+    act("pl:stop");
     act("page:next");
     await expect(()=>has(latest("page"),n=>n.id==="play:1:11")&&has(latest("page"),n=>n.text==="Test translation"),
         "reader did not decode legacy cached Arabic and translation");
@@ -94,6 +96,12 @@ async function main(){
     await expect(()=>has(latest("page"),n=>n.id==="rec:"+qulReciter&&n.selected),"QUL reciter did not replace saved EveryAyah selection");
     assert.equal(has(latest("page"),n=>n.id==="rec:"+legacyReciter),false);
     act("nav:settings");
+    await expect(()=>has(latest("page"),n=>n.id==="dd:set:speed"),"speed dropdown missing");
+    assert.equal(has(latest("page"),n=>n.id==="pick:set:speed:2"),false);
+    act("dd:set:speed");
+    await expect(()=>has(latest("page"),n=>n.id==="pick:set:speed:2"),"speed choices did not open");
+    act("pick:set:speed:2");
+    await expect(()=>!has(latest("page"),n=>n.id==="pick:set:speed:2")&&has(latest("page"),n=>n.id==="dd:set:speed"&&n.label==="1.25×"),"speed pick did not apply");
     act("set:taskbar","change",false);
     await expect(()=>latest("bar").segments.length===0,"taskbar switch did not clear item");
     act("set:taskbar","change",true);
