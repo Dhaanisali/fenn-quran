@@ -728,9 +728,7 @@ impl App {
         } else {
             match self.player.state {
                 Playback::Loading => "Loading…",
-                Playback::Paused => "Paused",
-                Playback::Error => "Stopped",
-                _ => "Playing",
+                _ => self.state_label(),
             }
             .into()
         };

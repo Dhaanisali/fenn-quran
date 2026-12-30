@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The player no longer says "Playing" after Stop.
+
 ## 2.1.1 (2026-12-30)
 
 ### Fixed

@@ -68,6 +68,10 @@ async function main(){
     await expect(()=>has(latest("page"),n=>n.id==="reciting")&&has(latest("page"),n=>n.id==="fav:1"),"reciting header missing");
     assert.ok(has(latest("page"),n=>n.type==="row"&&n.children.some(c=>c.id==="reciting")&&n.children.some(c=>c.type==="spacer")),"reciting header row would stretch");
     act("pl:stop");
+    act("nav:listen");
+    await expect(()=>has(latest("page"),n=>n.text==="Stopped"),"stopped player label missing");
+    assert.ok(!has(latest("page"),n=>n.text==="Playing"),"stopped player still says Playing");
+    act("nav:back");
     act("page:next");
     await expect(()=>has(latest("page"),n=>n.id==="play:1:11")&&has(latest("page"),n=>n.text==="Test translation"),
         "reader did not decode legacy cached Arabic and translation");
