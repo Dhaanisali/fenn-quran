@@ -5,7 +5,7 @@
 <p align="center">
   Read the Quran and listen ayah by ayah in Fenn's notch and taskbar.
   <br>
-  <b>v2.1.1 · Native Rust · x64 Windows</b>
+  <b>v2.1.2 · Native Rust · x64 Windows</b>
 </p>
 
 <p align="center">
