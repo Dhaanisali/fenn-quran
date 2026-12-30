@@ -52,7 +52,7 @@ Quran now looks like a page from an illuminated mushaf: deep emerald, gold frame
 
 ## Install
 
-Use **Fenn 0.7 on x64 Windows**. Download the **Windows plugin ZIP** from the [v2.1.1 release](https://github.com/Dhaanisali/fenn-quran/releases/tag/v2.1.1). Extract it and place `plugin.toml` and `fenn-quran.exe` together in `%APPDATA%\Fenn\plugins\quran`, then restart Fenn. Press **Ctrl+Alt+U** to open Quran.
+Use **Fenn 0.7 on x64 Windows**. Download the **Windows plugin ZIP** from the [v2.1.2 release](https://github.com/Dhaanisali/fenn-quran/releases/tag/v2.1.2). Extract it and place `plugin.toml` and `fenn-quran.exe` together in `%APPDATA%\Fenn\plugins\quran`, then restart Fenn. Press **Ctrl+Alt+U** to open Quran.
 
 Upgrading from an earlier version? Keep `%APPDATA%\Fenn\plugin-data\quran` so your settings, bookmarks, notes, and listening position carry over. If you used the old Yasser ad-Dussary entry, your selection, favourite, and resume position transfer to **Yasser Al-Dosari (Murattal)** on Tarteel QUL.
 
