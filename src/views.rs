@@ -1175,7 +1175,8 @@ impl App {
         let detail = self.surah(s).map_or_else(String::new, |m| {
             format!("{} · {} ayahs", str_at(m, "meaning"), numeral(&m["ayahs"]))
         });
-        row(
+        // A row without a spacer stretches to the page height and hides the ayahs.
+        line(
             vec![
                 tip(square("nav:back", "caret-left", false), "Back"),
                 self.surah_band(
@@ -1194,6 +1195,7 @@ impl App {
                     },
                 ),
             ],
+            vec![],
             6,
         )
     }

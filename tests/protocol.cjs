@@ -66,6 +66,7 @@ async function main(){
     await expect(()=>has(latest("page"),n=>n.id==="play:1:1"),"Quick open failed");
     act("play:1:1");
     await expect(()=>has(latest("page"),n=>n.id==="reciting")&&has(latest("page"),n=>n.id==="fav:1"),"reciting header missing");
+    assert.ok(has(latest("page"),n=>n.type==="row"&&n.children.some(c=>c.id==="reciting")&&n.children.some(c=>c.type==="spacer")),"reciting header row would stretch");
     act("pl:stop");
     act("page:next");
     await expect(()=>has(latest("page"),n=>n.id==="play:1:11")&&has(latest("page"),n=>n.text==="Test translation"),

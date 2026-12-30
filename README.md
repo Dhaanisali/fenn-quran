@@ -5,7 +5,7 @@
 <p align="center">
   Read the Quran and listen ayah by ayah in Fenn's notch and taskbar.
   <br>
-  <b>v2.1.0 · Native Rust · x64 Windows</b>
+  <b>v2.1.1 · Native Rust · x64 Windows</b>
 </p>
 
 <p align="center">
@@ -15,6 +15,17 @@
   &nbsp;·&nbsp;
   <a href="CHANGELOG.md">What's new</a>
 </p>
+
+## New in 2.1.0: the manuscript look
+
+Quran now looks like a page from an illuminated mushaf: deep emerald, gold frames and the eight-pointed star of Islamic ornament.
+
+- **Framed panels** name each page, with the surah's Arabic name on the right.
+- **Surah bands** replace the plain list: number in a star, English name and Arabic name.
+- **Gold buttons** to continue reading, resume listening or play a whole surah.
+- **A matching header while reciting**, one row tall so the ayahs keep their room.
+- **Dropdowns** for font, text size, spacing, speed, repeat and sleep timer.
+- **Simpler taskbar cards.** The popup and hover card no longer show the reciter's name.
 
 ## Why you'll like it
 
@@ -28,12 +39,12 @@
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/screenshots/page-reader.png" alt="Reader while reciting Yaseen, with ayah 36:12 highlighted"></td>
+    <td width="33%"><img src="docs/screenshots/page-home.png" alt="Home: a gold-framed panel for Al-Furqaan, quick-open surah bands and favourites"></td>
     <td width="33%"><img src="docs/screenshots/page-listening.png" alt="Listening mode: a progress ring, time bar and playback buttons"></td>
     <td width="33%" align="center"><img src="docs/screenshots/taskbar-popup-playing.png" alt="Taskbar popup while playing: the current ayah and playback buttons"></td>
   </tr>
   <tr>
-    <td align="center">Read along</td>
+    <td align="center">Home</td>
     <td align="center">Listen</td>
     <td align="center">On the taskbar</td>
   </tr>
@@ -41,15 +52,9 @@
 
 ## Install
 
-Use **Fenn 0.7 on x64 Windows**. Download the **Windows plugin ZIP** from the [v2.1.0 release](https://github.com/Dhaanisali/fenn-quran/releases/tag/v2.1.0). Extract it and place `plugin.toml` and `fenn-quran.exe` together in `%APPDATA%\Fenn\plugins\quran`, then restart Fenn. Press **Ctrl+Alt+U** to open Quran.
+Use **Fenn 0.7 on x64 Windows**. Download the **Windows plugin ZIP** from the [v2.1.1 release](https://github.com/Dhaanisali/fenn-quran/releases/tag/v2.1.1). Extract it and place `plugin.toml` and `fenn-quran.exe` together in `%APPDATA%\Fenn\plugins\quran`, then restart Fenn. Press **Ctrl+Alt+U** to open Quran.
 
 Upgrading from an earlier version? Keep `%APPDATA%\Fenn\plugin-data\quran` so your settings, bookmarks, notes, and listening position carry over. If you used the old Yasser ad-Dussary entry, your selection, favourite, and resume position transfer to **Yasser Al-Dosari (Murattal)** on Tarteel QUL.
-
-## What's new in v2.1.0
-
-- A new emerald and gold manuscript look, with the Arabic surah name on each panel and band.
-- Dropdowns instead of chips for font, size, spacing, speed and repeat.
-- The screenshots on this page still show the previous look.
 
 ## Privacy
 
@@ -81,39 +86,39 @@ switch. Turning caching off clears the disk cache.
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/notch-pill.png" width="148" alt="Notch pill showing a progress ring and 25:3"> | <img src="docs/screenshots/notch-tile-idle.png" width="135" alt="Quran tile: Al-Furqaan, continue reading"> | <img src="docs/screenshots/notch-tile-playing.png" width="135" alt="Quran tile while playing"> |
 
-**The plugin page:** search and surahs, the reader following the recitation, and listening mode.
+**The plugin page:** search and surahs, and listening mode.
 
 | Home | Reader | Listening |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/page-home.png" width="270" alt="Home: search, Continue reading and Resume listening cards, quick open and the list of all surahs"> | <img src="docs/screenshots/page-reader.png" width="270" alt="Reader while reciting Yaseen: the player bar, the surah header card, page controls, and ayah 36:12 highlighted"> | <img src="docs/screenshots/page-listening.png" width="270" alt="Listening mode: Ayah 13 of 83 with a progress ring, time bar, Previous / Pause / Next, Stop and Read, the current ayah highlighted and the next one below"> |
+| <img src="docs/screenshots/page-home.png" width="270" alt="Home: search, the Continue reading panel, gold buttons, quick open and favourites"> | <img src="docs/screenshots/page-reader.png" width="270" alt="Reader while reciting: the surah band and the ayahs, with the recited ayah in gold"> | <img src="docs/screenshots/page-listening.png" width="270" alt="Listening mode: the surah panel, time bar, Previous / Pause / Next, Stop and Read, and the current ayah"> |
 
-**Settings:** text size and spacing, follow the recitation, translations, reciter,
-speed, cache, and an About card.
+**Settings:** Arabic font, text size and spacing as dropdowns, follow the
+recitation, translations, reciter, speed, cache, and an About card.
 
-<img src="docs/screenshots/page-settings.png" width="270" alt="Settings: storage options, the About card (Quran for Fenn, made by Dhaanis Ali, and a request to leave a review in Fenn's Plugins tab), and shortcuts and sources">
+<img src="docs/screenshots/page-settings.png" width="270" alt="Settings: the Reading card with font, text size and spacing dropdowns">
 
 **On Fenn's taskbar:** the recited ayah, a preview on hover, and controls on click.
 
 | Taskbar item and hover preview | Popup | Popup while reciting |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/taskbar-item-playing.png" width="99" alt="Taskbar item showing 25:2 Al-Furqaan"><br><br><img src="docs/screenshots/taskbar-preview.png" width="270" alt="Hover preview: surah, ayah, reciter and progress"> | <img src="docs/screenshots/taskbar-popup-idle.png" width="270" alt="Popup: continue reading, resume listening, open Quran"> | <img src="docs/screenshots/taskbar-popup-playing.png" width="270" alt="Popup while playing: progress ring, current ayah, time bar and playback buttons"> |
+| <img src="docs/screenshots/taskbar-item-playing.png" width="99" alt="Taskbar item showing 25:2 Al-Furqaan"><br><br><img src="docs/screenshots/taskbar-preview.png" width="270" alt="Hover preview: surah, ayah and progress"> | <img src="docs/screenshots/taskbar-popup-idle.png" width="270" alt="Popup: continue reading, resume listening, open Quran"> | <img src="docs/screenshots/taskbar-popup-playing.png" width="270" alt="Popup while playing: the surah panel, current ayah, time bar and playback buttons"> |
 
 ### Features
 
 - **Clear Arabic:** the Quran text is drawn in a proper Arabic font: Amiri Quran
   if it's installed, otherwise the best one available (Al Qalam, Amiri, Sakkal
-  Majalla, Arabic Typesetting…). Choose it under Settings › Reading, with a
-  preview. Only fonts already on the computer are used.
-- **Reading:** search from Home (surah names, `2:255`, or any word); the surah
-  list with Arabic and English names; ayah cards with the
-  Uthmani text, translation(s) and reference; the Bismillah shown as a heading;
-  sajdah markers. Each surah opens with a header card (Meccan or Medinan icon,
-  names, meaning, Play surah, favourite), and each ayah number sits in a ring
-  that fills while it is recited. Pages of 10 ayahs end with a progress card and
-  even Previous/Next buttons; a "go to ayah" box, four Arabic text sizes and
-  three spacing levels. Colours follow Fenn's light or dark theme.
-- **Colour and icons:** every header, section and setting has a tinted icon
-  badge, sections show counts, and empty screens say what to do next.
+  Majalla, Arabic Typesetting…). Choose it from the dropdown under Settings ›
+  Reading, with a preview. Only fonts already on the computer are used.
+- **Home:** search, a panel for where you left off, Continue reading and Resume
+  listening, six quick-open surahs, your favourites and all 114 surahs.
+- **Reading:** ayah cards with the Uthmani text, translation(s) and reference;
+  the Bismillah shown as a heading; sajdah markers. Each surah opens with a
+  framed panel (Meccan or Medinan, Arabic name, meaning, number of ayahs) with
+  favourite and Play surah under it. Pages of 10 ayahs end with a progress card
+  and even Previous/Next buttons; a "go to ayah" box, four Arabic text sizes and
+  three spacing levels.
+- **Colours:** panels and surah bands are emerald and gold in both of Fenn's
+  themes. Switches, progress bars and playback buttons stay in Fenn's own colour.
 - **Listening:** Reciters from AlQuran Cloud, Quran.com, and Tarteel QUL, with Mujawwad/Murattal where
   the provider states it. You can:
   - play a whole surah or start from any ayah, with play/pause, previous and next;

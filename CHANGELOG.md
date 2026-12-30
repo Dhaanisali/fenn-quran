@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1 (2026-12-30)
+
+### Fixed
+- The reader no longer hides the ayahs behind the header while a surah is reciting.
+
 ## 2.1.0 (2026-12-30)
 
 ### Changed
